@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wealth Projection Tool</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #232635;
+      --border: #2e3148;
+      --accent: #6c63ff;
+      --accent2: #00d4aa;
+      --text: #e8eaf0;
+      --muted: #8b8fa8;
+      --danger: #ff6b6b;
+      --radius: 12px;
+      --gap: 16px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    h1 {
+      font-size: clamp(1.2rem, 4vw, 1.6rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 4px;
+    }
+
+    .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 20px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--gap);
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    @media (min-width: 768px) {
+      .layout { grid-template-columns: 380px 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* ── Global Settings ── */
+    .settings-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+
+    input[type="number"], select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.95rem;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+      appearance: none;
+    }
+
+    input[type="number"]:focus, select:focus { border-color: var(--accent); }
+
+    /* ── Asset Classes ── */
+    .asset-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .asset-row {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      position: relative;
+    }
+
+    .asset-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .asset-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .asset-name-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 600;
+      outline: none;
+      padding: 0;
+      min-width: 0;
+    }
+
+    .asset-name-input::placeholder { color: var(--muted); }
+
+    .btn-remove {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      line-height: 1;
+      transition: color 0.2s, background 0.2s;
+    }
+    .btn-remove:hover { color: var(--danger); background: rgba(255,107,107,0.1); }
+
+    .asset-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .asset-fields .full { grid-column: 1 / -1; }
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .range-sep { color: var(--muted); font-size: 0.8rem; text-align: center; }
+
+    .field-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .btn-add {
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px;
+      background: rgba(108,99,255,0.12);
+      border: 1px dashed var(--accent);
+      border-radius: 8px;
+      color: var(--accent);
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-add:hover { background: rgba(108,99,255,0.22); }
+
+    /* ── Outputs ── */
+    .output-col { display: flex; flex-direction: column; gap: var(--gap); }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .stat-box {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .stat-label { font-size: 0.73rem; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-size: 1.25rem; font-weight: 700; }
+    .stat-value.positive { color: var(--accent2); }
+    .stat-value.highlight { color: var(--accent); }
+
+    .chart-wrap {
+      position: relative;
+      height: 280px;
+    }
+
+    @media (min-width: 768px) { .chart-wrap { height: 320px; } }
+
+    /* ── Toggle ── */
+    .view-toggle {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .toggle-btn {
+      flex: 1;
+      padding: 7px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .toggle-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* ── Table ── */
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 380px;
+    }
+
+    thead tr { border-bottom: 1px solid var(--border); }
+    thead th {
+      text-align: right;
+      padding: 7px 10px;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    thead th:first-child { text-align: left; }
+
+    tbody tr { border-bottom: 1px solid rgba(46,49,72,0.5); transition: background 0.15s; }
+    tbody tr:hover { background: var(--surface2); }
+
+    tbody td {
+      padding: 8px 10px;
+      text-align: right;
+    }
+    tbody td:first-child { text-align: left; }
+
+    .asset-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .range-cell { color: var(--muted); font-size: 0.78rem; }
+    .gain-cell { color: var(--accent2); }
+
+    /* ── Horizon slider ── */
+    .horizon-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .horizon-value {
+      min-width: 52px;
+      text-align: right;
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.95rem;
+    }
+
+    .disclaimer {
+      font-size: 0.72rem;
+      color: var(--muted);
+      padding: 10px 14px;
+      background: var(--surface2);
+      border-radius: 8px;
+      border-left: 3px solid var(--border);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- ── LEFT PANEL ── -->
+  <div>
+    <h1>Wealth Projection</h1>
+    <p class="subtitle">Project your portfolio across asset classes</p>
+
+    <!-- Global settings -->
+    <div class="card" style="margin-bottom: var(--gap)">
+      <div class="card-title">Projection Horizon</div>
+      <div class="horizon-row">
+        <input type="range" id="horizonSlider" min="1" max="40" value="20" step="1" oninput="onHorizonChange(this.value)">
+        <div class="horizon-value" id="horizonLabel">20 yrs</div>
+      </div>
+    </div>
+
+    <!-- Asset classes -->
+    <div class="card">
+      <div class="card-title">Asset Classes</div>
+      <div class="asset-list" id="assetList"></div>
+      <button class="btn-add" onclick="addAsset()">+ Add Asset Class</button>
+    </div>
+  </div>
+
+  <!-- ── RIGHT PANEL ── -->
+  <div class="output-col">
+    <!-- Summary stats -->
+    <div class="card">
+      <div class="card-title">Summary at Horizon</div>
+      <div class="summary-grid" id="summaryGrid"></div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card">
+      <div class="view-toggle">
+        <button class="toggle-btn active" id="btnStacked" onclick="setChartMode('stacked')">Stacked</button>
+        <button class="toggle-btn" id="btnLine" onclick="setChartMode('line')">By Asset</button>
+        <button class="toggle-btn" id="btnRange" onclick="setChartMode('range')">Return Range</button>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mainChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Breakdown table -->
+    <div class="card">
+      <div class="card-title">Breakdown at Key Milestones</div>
+      <div class="table-wrap">
+        <table id="breakdownTable"></table>
+      </div>
+    </div>
+
+    <p class="disclaimer">
+      Projections are estimates based on constant annual returns compounded monthly. Past performance does not guarantee future results. This tool is for illustrative purposes only and does not constitute financial advice.
+    </p>
+  </div>
+</div>
+
+<script>
+// ── Palette ──────────────────────────────────────────────────────────────────
+const PALETTE = [
+  '#6c63ff','#00d4aa','#ff6b6b','#ffd166','#06d6a0',
+  '#118ab2','#ef476f','#a8dadc','#457b9d','#e63946'
+];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let assets = [];
+let horizon = 20;
+let chartMode = 'stacked';
+let chart = null;
+let nextId = 0;
+
+const DEFAULT_ASSETS = [
+  { name: 'US Equities',    balance: 50000, monthly: 1000, low: 6,  high: 10 },
+  { name: 'Bonds',          balance: 20000, monthly: 300,  low: 2,  high: 4  },
+  { name: 'Real Estate',    balance: 15000, monthly: 200,  low: 4,  high: 8  },
+  { name: 'Cash / Savings', balance: 10000, monthly: 500,  low: 1,  high: 2  },
+];
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+DEFAULT_ASSETS.forEach(a => addAsset(a));
+initChart();
+render();
+
+// ── Asset management ──────────────────────────────────────────────────────────
+function addAsset(preset = {}) {
+  const id = nextId++;
+  const color = PALETTE[assets.length % PALETTE.length];
+  assets.push({
+    id,
+    color,
+    name:    preset.name    ?? 'New Asset',
+    balance: preset.balance ?? 10000,
+    monthly: preset.monthly ?? 500,
+    low:     preset.low     ?? 5,
+    high:    preset.high    ?? 8,
+  });
+  rebuildAssetList();
+  render();
+}
+
+function removeAsset(id) {
+  assets = assets.filter(a => a.id !== id);
+  rebuildAssetList();
+  render();
+}
+
+function getAssetField(id, field) {
+  const el = document.getElementById(`a-${id}-${field}`);
+  return el ? (field === 'name' ? el.value : parseFloat(el.value) || 0) : 0;
+}
+
+function readAssets() {
+  return assets.map(a => ({
+    ...a,
+    name:    getAssetField(a.id, 'name'),
+    balance: getAssetField(a.id, 'balance'),
+    monthly: getAssetField(a.id, 'monthly'),
+    low:     getAssetField(a.id, 'low'),
+    high:    getAssetField(a.id, 'high'),
+  }));
+}
+
+function rebuildAssetList() {
+  const list = document.getElementById('assetList');
+  list.innerHTML = '';
+  assets.forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'asset-row';
+    div.innerHTML = `
+      <div class="asset-header">
+        <span class="asset-dot" style="background:${a.color}"></span>
+        <input class="asset-name-input" id="a-${a.id}-name" value="${escHtml(a.name)}" placeholder="Asset name" oninput="render()">
+        <button class="btn-remove" onclick="removeAsset(${a.id})" title="Remove">×</button>
+      </div>
+      <div class="asset-fields">
+        <div>
+          <div class="field-label">Current Balance ($)</div>
+          <input type="number" id="a-${a.id}-balance" value="${a.balance}" min="0" oninput="render()">
+        </div>
+        <div>
+          <div class="field-label">Monthly Contribution ($)</div>
+          <input type="number" id="a-${a.id}-monthly" value="${a.monthly}" min="0" oninput="render()">
+        </div>
+        <div class="full">
+          <div class="field-label">Annual Return Range (%)</div>
+          <div class="range-row">
+            <input type="number" id="a-${a.id}-low"  value="${a.low}"  min="-20" max="100" step="0.5" oninput="render()">
+            <span class="range-sep">–</span>
+            <input type="number" id="a-${a.id}-high" value="${a.high}" min="-20" max="100" step="0.5" oninput="render()">
+          </div>
+        </div>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+// ── Projection math ───────────────────────────────────────────────────────────
+// Returns array of length (horizon * 12 + 1) month values
+function projectMonthly(balance, monthly, annualRate) {
+  const r = annualRate / 100 / 12;
+  const months = horizon * 12;
+  const vals = [balance];
+  let v = balance;
+  for (let m = 1; m <= months; m++) {
+    v = v * (1 + r) + monthly;
+    vals.push(v);
+  }
+  return vals;
+}
+
+// Returns yearly snapshots (index 0 = year 0)
+function projectYearly(balance, monthly, annualRate) {
+  const monthly_vals = projectMonthly(balance, monthly, annualRate);
+  const yearly = [];
+  for (let y = 0; y <= horizon; y++) {
+    yearly.push(monthly_vals[y * 12]);
+  }
+  return yearly;
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  const data = readAssets();
+  renderSummary(data);
+  renderChart(data);
+  renderTable(data);
+}
+
+function renderSummary(data) {
+  const grid = document.getElementById('summaryGrid');
+  if (!data.length) { grid.innerHTML = ''; return; }
+
+  const totalStart = data.reduce((s, a) => s + a.balance, 0);
+  const totalContrib = data.reduce((s, a) => s + a.monthly, 0) * horizon * 12;
+
+  // midpoint projection totals
+  const totalEndLow  = data.reduce((s, a) => s + projectYearly(a.balance, a.monthly, a.low)[horizon], 0);
+  const totalEndHigh = data.reduce((s, a) => s + projectYearly(a.balance, a.monthly, a.high)[horizon], 0);
+  const totalEndMid  = (totalEndLow + totalEndHigh) / 2;
+
+  const gain = totalEndMid - totalStart - totalContrib;
+
+  grid.innerHTML = `
+    <div class="stat-box">
+      <div class="stat-label">Starting Balance</div>
+      <div class="stat-value">${fmt(totalStart)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Total Contributions</div>
+      <div class="stat-value">${fmt(totalContrib)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Projected (mid)</div>
+      <div class="stat-value highlight">${fmt(totalEndMid)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Range</div>
+      <div class="stat-value" style="font-size:0.95rem">${fmt(totalEndLow)} – ${fmt(totalEndHigh)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Investment Gain (mid)</div>
+      <div class="stat-value positive">${gain >= 0 ? '+' : ''}${fmt(gain)}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Growth Multiple</div>
+      <div class="stat-value positive">${totalStart > 0 ? (totalEndMid / totalStart).toFixed(1) : '–'}×</div>
+    </div>`;
+}
+
+// ── Chart ─────────────────────────────────────────────────────────────────────
+function initChart() {
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#8b8fa8', boxWidth: 12, font: { size: 11 }, padding: 14 }
+        },
+        tooltip: {
+          backgroundColor: '#1a1d27',
+          borderColor: '#2e3148',
+          borderWidth: 1,
+          titleColor: '#e8eaf0',
+          bodyColor: '#8b8fa8',
+          padding: 12,
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(46,49,72,0.5)' },
+          ticks: { color: '#8b8fa8', font: { size: 10 }, maxTicksLimit: 10 }
+        },
+        y: {
+          grid: { color: 'rgba(46,49,72,0.5)' },
+          ticks: {
+            color: '#8b8fa8',
+            font: { size: 10 },
+            callback: v => fmtShort(v)
+          },
+          stacked: false
+        }
+      }
+    }
+  });
+}
+
+function renderChart(data) {
+  if (!chart) return;
+  const labels = Array.from({length: horizon + 1}, (_, i) => `Yr ${i}`);
+  labels[0] = 'Now';
+
+  let datasets = [];
+
+  if (chartMode === 'stacked') {
+    datasets = data.map(a => {
+      const mid = (a.low + a.high) / 2;
+      return {
+        label: a.name || 'Asset',
+        data: projectYearly(a.balance, a.monthly, mid),
+        backgroundColor: a.color + '99',
+        borderColor: a.color,
+        borderWidth: 2,
+        fill: true,
+        tension: 0.35,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+      };
+    });
+    chart.options.scales.y.stacked = true;
+
+  } else if (chartMode === 'line') {
+    datasets = data.map(a => {
+      const mid = (a.low + a.high) / 2;
+      return {
+        label: a.name || 'Asset',
+        data: projectYearly(a.balance, a.monthly, mid),
+        borderColor: a.color,
+        backgroundColor: a.color + '22',
+        borderWidth: 2.5,
+        fill: false,
+        tension: 0.35,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+      };
+    });
+    chart.options.scales.y.stacked = false;
+
+  } else if (chartMode === 'range') {
+    data.forEach(a => {
+      const low  = projectYearly(a.balance, a.monthly, a.low);
+      const high = projectYearly(a.balance, a.monthly, a.high);
+      const mid  = projectYearly(a.balance, a.monthly, (a.low + a.high) / 2);
+      datasets.push({
+        label: `${a.name || 'Asset'} (high)`,
+        data: high,
+        borderColor: a.color + '44',
+        backgroundColor: a.color + '22',
+        borderWidth: 1,
+        fill: '+1',
+        tension: 0.35,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+      });
+      datasets.push({
+        label: `${a.name || 'Asset'} (mid)`,
+        data: mid,
+        borderColor: a.color,
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        fill: false,
+        tension: 0.35,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+      });
+      datasets.push({
+        label: `${a.name || 'Asset'} (low)`,
+        data: low,
+        borderColor: a.color + '44',
+        backgroundColor: a.color + '22',
+        borderWidth: 1,
+        fill: '-1',
+        tension: 0.35,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+      });
+    });
+    chart.options.scales.y.stacked = false;
+  }
+
+  chart.data.labels = labels;
+  chart.data.datasets = datasets;
+  chart.update('none');
+}
+
+// ── Table ─────────────────────────────────────────────────────────────────────
+function renderTable(data) {
+  const table = document.getElementById('breakdownTable');
+  if (!data.length) { table.innerHTML = ''; return; }
+
+  const milestones = [1, 3, 5, 10, 15, 20, 25, 30].filter(y => y <= horizon);
+  if (!milestones.includes(horizon)) milestones.push(horizon);
+
+  let html = `<thead><tr>
+    <th>Asset</th>
+    <th>Return Range</th>
+    ${milestones.map(y => `<th>Yr ${y}</th>`).join('')}
+  </tr></thead><tbody>`;
+
+  data.forEach(a => {
+    const midVals = milestones.map(y => projectYearly(a.balance, a.monthly, (a.low + a.high) / 2)[y]);
+    html += `<tr>
+      <td><span class="asset-tag"><span class="asset-dot" style="background:${a.color};width:8px;height:8px;border-radius:50%;display:inline-block"></span>${escHtml(a.name || 'Asset')}</span></td>
+      <td class="range-cell">${a.low}–${a.high}%</td>
+      ${midVals.map(v => `<td>${fmtShort(v)}</td>`).join('')}
+    </tr>`;
+  });
+
+  // Totals row
+  const totals = milestones.map(y =>
+    data.reduce((s, a) => s + projectYearly(a.balance, a.monthly, (a.low + a.high) / 2)[y], 0)
+  );
+  html += `<tr style="font-weight:700;border-top:1px solid var(--border)">
+    <td>Total</td>
+    <td class="range-cell">—</td>
+    ${totals.map(v => `<td class="gain-cell">${fmtShort(v)}</td>`).join('')}
+  </tr>`;
+
+  html += '</tbody>';
+  table.innerHTML = html;
+}
+
+// ── UI Handlers ───────────────────────────────────────────────────────────────
+function onHorizonChange(v) {
+  horizon = parseInt(v);
+  document.getElementById('horizonLabel').textContent = `${v} yr${v == 1 ? '' : 's'}`;
+  render();
+}
+
+function setChartMode(mode) {
+  chartMode = mode;
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn' + mode.charAt(0).toUpperCase() + mode.slice(1)).classList.add('active');
+  render();
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function fmt(n) {
+  if (isNaN(n)) return '$0';
+  return '$' + Math.round(n).toLocaleString('en-US');
+}
+
+function fmtShort(n) {
+  if (isNaN(n) || n === null) return '–';
+  if (Math.abs(n) >= 1_000_000) return '$' + (n / 1_000_000).toFixed(1) + 'M';
+  if (Math.abs(n) >= 1_000)    return '$' + (n / 1_000).toFixed(0) + 'K';
+  return '$' + Math.round(n).toLocaleString();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
